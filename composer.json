@@ -65,6 +65,7 @@
     "lint": "pint",
     "analyse": "phpstan analyse --memory-limit=1G",
     "test": "pest",
+    "guide": "@php tests/write-guide.php",
     "check": [
       "pint --test",
       "phpstan analyse --memory-limit=1G --no-progress",
