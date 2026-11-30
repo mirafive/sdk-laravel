@@ -5,7 +5,7 @@ declare(strict_types=1);
 return [
 
     // false: nothing leaves the app and @mirafiveScript prints nothing; input is still checked.
-    'enabled' => (bool) env('MIRAFIVE_ENABLED', true),
+    'enabled' => env('MIRAFIVE_ENABLED', true),
 
     // The project's secret key (mira_sk_…), for server events and revenue. Never render it into a page.
     'secret_key' => env('MIRAFIVE_SECRET_KEY'),
@@ -16,8 +16,9 @@ return [
     // The ingest origin.
     'host' => env('MIRAFIVE_HOST', 'https://events.mirafive.io'),
 
-    // null sends after the response. A queue name ("mirafive") or "connection:queue" ("redis:mirafive")
-    // hands each batch to a job instead, so the request never waits for MIRA FIVE.
+    // null or false sends after the response. A queue name ("mirafive"), "connection:queue"
+    // ("redis:mirafive") or true (the default queue) hands each batch to a job instead, so the request
+    // never waits for MIRA FIVE.
     'queue' => env('MIRAFIVE_QUEUE'),
 
     // What @mirafiveScript prints. Options passed to the directive win.

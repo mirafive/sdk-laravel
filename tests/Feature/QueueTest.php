@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Log;
 use MiraFive\Laravel\Facades\Mira;
 use MiraFive\Laravel\Queue\SendBatch;
+use MiraFive\Laravel\Settings;
 use MiraFive\MiraError;
 
 beforeEach(function (): void {
@@ -103,3 +104,21 @@ it('fails the job without retrying on a worker without a secret key', function (
     expect($this->transport->requests())->toBeEmpty();
     Log::shouldHaveReceived('error')->once();
 });
+
+it('reads MIRAFIVE_QUEUE switches as switches, not as queue names', function (mixed $value, ?string $queue): void {
+    $settings = Settings::fromConfig(['queue' => $value]);
+
+    expect($settings->queue)->toBe($queue)
+        ->and($settings->queueConnection)->toBeNull()
+        ->and($settings->queued())->toBe($queue !== null);
+})->with([
+    'zero' => ['0', null],
+    'false' => ['false', null],
+    'off' => ['off', null],
+    'bool false' => [false, null],
+    'null' => [null, null],
+    'one' => ['1', 'default'],
+    'true' => [true, 'default'],
+    'yes' => ['yes', 'default'],
+    'a name' => ['analytics', 'analytics'],
+]);

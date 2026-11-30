@@ -38,7 +38,7 @@ final readonly class Settings
         $autocapture = $script['autocapture'] ?? true;
 
         return new self(
-            enabled: filter_var($config['enabled'] ?? true, FILTER_VALIDATE_BOOL),
+            enabled: filter_var($config['enabled'] ?? true, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE) ?? true,
             secretKey: self::string($config['secret_key'] ?? null) ?? '',
             publicKey: self::string($config['public_key'] ?? null) ?? '',
             host: rtrim(self::string($config['host'] ?? null) ?? Mira::DEFAULT_HOST, '/'),
@@ -85,13 +85,15 @@ final readonly class Settings
      */
     private static function queue(mixed $value): array
     {
-        if ($value === true) {
+        $value = is_bool($value) ? $value : self::string($value);
+        // MIRAFIVE_QUEUE=1, true, on or yes means the default queue; 0, false, off, no or null means none.
+        $switch = is_string($value) ? filter_var($value, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE) : $value;
+
+        if ($switch === true) {
             return [null, 'default'];
         }
 
-        $value = self::string($value);
-
-        if ($value === null || in_array(strtolower($value), ['false', 'null', 'sync:'], true)) {
+        if (! is_string($value) || $switch === false || in_array(strtolower($value), ['null', 'sync:'], true)) {
             return [null, null];
         }
 
