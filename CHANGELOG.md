@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `@mirafiveScript` takes `integrity` (and `MIRAFIVE_SCRIPT_INTEGRITY`) for a pinned release, and
+  `consent: 'shopify'` for a Shopify storefront.
+- `php artisan mirafive:check` checks the script tag's settings too.
+
+### Changed
+
+- Requires [`mirafive/sdk-php`](https://github.com/mirafive/sdk-php) 2.3, whose script tag loads
+  the web SDK's current major (`/sdk/v2/mira.js`), and which sends order details on `revenue()`
+  (`tax`, `shipping`, `discount`, `items`) and custom external ids on `identify()`.
+- `@mirafiveScript` never throws into a page: an unknown option or setting, or anything else that
+  goes wrong, prints nothing and is logged. A secret key in `MIRAFIVE_PUBLIC_KEY` prints nothing
+  either, instead of an HTML comment.
+
+### Fixed
+
+- `php artisan mirafive:check` printed `MIRAFIVE_PUBLIC_KEY` in full, so a secret key put there
+  by mistake ended up in the terminal and CI logs. Both keys are now masked, and a secret key in
+  the public key's place shows as `(a secret key!)`.
+- `MIRAFIVE_QUEUE=0`, `off` or `no` turned the queue on, as a queue named after the value; they
+  now turn it off, and `1`, `on` or `yes` mean the default queue.
+- `MIRAFIVE_ENABLED=off` or `no` left MIRA FIVE switched on.
+- The facade's `checkConnection()` returns the key's kind, as documented.
+
 ## 2.2.0 — 2026-11-10
 
 ### Added

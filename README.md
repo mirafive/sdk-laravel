@@ -91,9 +91,10 @@ php artisan vendor:publish --tag=mirafive-config
 | `MIRAFIVE_PUBLIC_KEY`        | (none)                       | The project's public key, `mira_pk_…`, printed by `@mirafiveScript`                                                         |
 | `MIRAFIVE_HOST`              | `https://events.mirafive.io` | The ingest origin, for a self-hosted or local MIRA FIVE                                                                     |
 | `MIRAFIVE_ENABLED`           | `true`                       | `false`: nothing leaves the app and `@mirafiveScript` prints nothing; input is still checked                                |
-| `MIRAFIVE_QUEUE`             | (none)                       | A queue (`mirafive`) or `connection:queue` (`redis:mirafive`): batches go to a job instead of being sent after the response |
-| `MIRAFIVE_SCRIPT_URL`        | the MIRA FIVE CDN            | Where the browser SDK loads from; for another host, `{host}/sdk/mira.js`                                                    |
-| `MIRAFIVE_CONSENT`           | `auto`                       | The script's consent mode: `auto` (follow the CMP), `granted`, `denied`, `analytics` (analytics yes, marketing no)          |
+| `MIRAFIVE_QUEUE`             | (none)                       | A queue (`mirafive`), `connection:queue` (`redis:mirafive`) or `true` (the default queue): batches go to a job instead of being sent after the response. `false` or `0` turns it off |
+| `MIRAFIVE_SCRIPT_URL`        | the MIRA FIVE CDN            | Where the browser SDK loads from; for another host, `{host}/sdk/v2/mira.js`                                                 |
+| `MIRAFIVE_SCRIPT_INTEGRITY`  | (none)                       | A pinned release's integrity hash (`sha384-…`), with `MIRAFIVE_SCRIPT_URL` set to that release's own URL; both from the dashboard's "Pin this version" |
+| `MIRAFIVE_CONSENT`           | `auto`                       | The script's consent mode: `auto` (follow the CMP), `granted`, `denied`, `analytics` (analytics yes, marketing no), `shopify` (a Shopify storefront) |
 | `MIRAFIVE_TIMEOUT_MS`        | `3000`                       | Per request to the ingest                                                                                                   |
 | `MIRAFIVE_FLUSH_DEADLINE_MS` | `3000`                       | What one flush may spend on attempts and waits together                                                                     |
 | `MIRAFIVE_MAX_RETRIES`       | `2`                          | Retries per batch on network errors, timeouts, 408, 429 and 5xx                                                             |
@@ -204,15 +205,18 @@ The browser SDK printed by `@mirafiveScript` follows your consent banner itself 
 
 | Option        | Default                    | Meaning                                                                                                 |
 | ------------- | -------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `consent`     | `MIRAFIVE_CONSENT`, `auto` | `auto` follows the CMP; `granted`, `denied`, or `analytics` (analytics yes, marketing no)               |
+| `consent`     | `MIRAFIVE_CONSENT`, `auto` | `auto` follows the CMP; `granted`, `denied`, `analytics` (analytics yes, marketing no), or `shopify`    |
 | `autocapture` | `true`                     | `false` turns off all automatic events; or parts: `spa`, `engagement`, `outbound`, `downloads`, `forms` |
 | `src`, `host` | from the config            | Where the SDK loads from and where it sends                                                             |
+| `integrity`   | `MIRAFIVE_SCRIPT_INTEGRITY` | Subresource Integrity of a pinned release; needs `src` set to that release's own URL                   |
 | `debug`       | `false`                    | Logs what the SDK does to the browser console                                                           |
 | `nonce`       | Vite's CSP nonce           | A Content Security Policy nonce for both tags                                                           |
 
 It prints the tag the MIRA FIVE dashboard shows: a stub that queues `mira(…)` calls made before the
-SDK has loaded, then the SDK. Nothing is printed when `MIRAFIVE_ENABLED=false` or without a public
-key. A secret key is never printed: the tag becomes an HTML comment and the problem is logged.
+SDK has loaded, then the SDK from its current major version (`/sdk/v2/mira.js`), which gets fixes
+but never a breaking release. Nothing is printed when `MIRAFIVE_ENABLED=false` or without a public
+key. It never breaks a page: a secret key, an unknown option or setting, or anything else that goes
+wrong prints nothing and is logged as an error, and `php artisan mirafive:check` names it.
 
 ## Queues and Octane
 
@@ -297,8 +301,9 @@ asks the ingest whether the key works; nothing is stored or counted.
 - **`batch dropped: HTTP 401 unknown_key`.** The key is wrong, revoked or from another host.
 - **`MIRAFIVE_SECRET_KEY holds a public key`.** Server code needs `mira_sk_…`; `mira_pk_…` is for
   the script tag.
-- **`@mirafiveScript` prints an HTML comment.** `MIRAFIVE_PUBLIC_KEY` holds a secret key; the log
-  says so. Rotate that key if the page was ever served with it elsewhere.
+- **`@mirafiveScript` prints nothing.** The log and `php artisan mirafive:check` say why: most
+  often `MIRAFIVE_PUBLIC_KEY` holds a secret key (rotate that key if a page was ever served with it
+  elsewhere) or `MIRAFIVE_CONSENT` has a value it does not know.
 - **Queued batches never arrive.** Run a worker for the queue in `MIRAFIVE_QUEUE`, and set
   `MIRAFIVE_SECRET_KEY` on it.
 - **`revenue: amount must be an integer in minor units`.** Send cents: `1999`, not `19.99`.
@@ -313,3 +318,31 @@ composer check   # pint --test, phpstan (max, strict, Larastan), pest
 ## License
 
 MIT, Cloo GmbH. See [LICENSE](LICENSE).
+
+## For AI coding assistants
+
+Rules for integrating MIRA FIVE correctly. They hold for every MIRA FIVE SDK.
+
+- **Install:** `composer require mirafive/sdk-laravel`. Provider and facade are discovered; no
+  manual registration. Then `php artisan mirafive:check`.
+- **Keys:** the secret key (`mira_sk_…`) goes only into `.env` as `MIRAFIVE_SECRET_KEY`, never into
+  a Blade view, JavaScript, `VITE_` variables or a repository. The public key (`mira_pk_…`) goes
+  into `MIRAFIVE_PUBLIC_KEY`; only `@mirafiveScript` prints it. The SDK refuses the wrong key in
+  each place.
+- **Configure** with the `MIRAFIVE_*` variables above; publish `config/mirafive.php` only to change
+  `script.autocapture`. Do not construct `MiraFive\Mira` yourself: use the `Mira` facade or inject it.
+- **Money** is sent only from the server: integer minor units plus an ISO 4217 currency
+  (`amount: 1999, currency: 'EUR'` is 19.99 EUR), never floats like `19.99`.
+- **Count once:** give money an `entryId` from the payment provider (`stripe:in_123`), so the
+  Stripe connector and retries do not double it. Give business events a stable id:
+  `eventId: Mira::eventIdFor('order:123:paid')`. The same key gives the same id in every SDK.
+- **Personal data** never goes into event names or properties. Use your own user id (not an email)
+  for `identify`; put email, name and phone in its traits, which MIRA FIVE encrypts at rest.
+- **Consent:** keep `MIRAFIVE_CONSENT=auto`; the browser SDK follows the site's consent banner. Do
+  not gate `@mirafiveScript` behind consent yourself: without consent it is cookieless and still
+  counts. Server facts (a paid invoice) keep the default `not_applicable`.
+- **Never block on analytics:** event methods return nothing and never throw. Do not wrap them in
+  `try`, do not call `flush()` in a request (the package flushes after the response) and do not
+  dispatch your own jobs for them: set `MIRAFIVE_QUEUE` instead.
+- **Server events and visitors:** pass the browser's `mira.anonymousId` to your server and set it
+  as `anonymousId` on server events, so a purchase joins the visit and its source.
