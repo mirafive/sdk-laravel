@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MiraFive\Laravel;
 
 use MiraFive\Mira;
+use MiraFive\ScriptTag;
 
 /** `config/mirafive.php`, read and checked once. */
 final readonly class Settings
@@ -66,7 +67,17 @@ final readonly class Settings
     /** The key with its secret part hidden, safe to print: `mira_sk_ab12…`. */
     public function maskedSecretKey(): string
     {
-        return $this->secretKey === '' ? '(none)' : substr($this->secretKey, 0, 12).'…';
+        return $this->secretKey === '' ? '(none)' : self::mask($this->secretKey);
+    }
+
+    /** Masked like the secret key, so a secret key put here by mistake is never printed either. */
+    public function maskedPublicKey(): string
+    {
+        return match (true) {
+            $this->publicKey === '' => '(none, @mirafiveScript prints nothing)',
+            ScriptTag::isSecretKey($this->publicKey) => '(a secret key!)',
+            default => self::mask($this->publicKey),
+        };
     }
 
     /**
@@ -107,6 +118,11 @@ final readonly class Settings
         }
 
         return $switches;
+    }
+
+    private static function mask(string $key): string
+    {
+        return substr($key, 0, 12).'…';
     }
 
     private static function int(mixed $value, int $default): int

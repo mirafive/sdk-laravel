@@ -22,7 +22,7 @@ final class CheckCommand extends Command
     {
         $this->components->twoColumnDetail('Host', $settings->host);
         $this->components->twoColumnDetail('Secret key', $settings->maskedSecretKey());
-        $this->components->twoColumnDetail('Public key', $settings->publicKey === '' ? '(none, @mirafiveScript prints nothing)' : $settings->publicKey);
+        $this->components->twoColumnDetail('Public key', $settings->maskedPublicKey());
         $this->components->twoColumnDetail('Delivery', $settings->queued() ? 'queue '.($settings->queueConnection ?? 'default').':'.($settings->queue ?? 'default') : 'after the response');
 
         if (! $settings->enabled) {

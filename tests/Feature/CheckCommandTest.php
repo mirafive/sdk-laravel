@@ -34,3 +34,22 @@ it('fails without a secret key, with a public key in its place, or a secret key 
     'secret as public' => [['mirafive.public_key' => 'mira_sk_live_1'], 'MIRAFIVE_PUBLIC_KEY holds a secret key'],
     'switched off' => [['mirafive.enabled' => false], 'switched off'],
 ]);
+
+it('never prints a key in full, least of all a secret key in the public key\'s place', function (): void {
+    config()->set('mirafive.public_key', 'mira_sk_live_publicSlotTail');
+
+    $this->artisan('mirafive:check')
+        ->expectsOutputToContain('(a secret key!)')
+        ->doesntExpectOutputToContain('publicSlotTail')
+        ->doesntExpectOutputToContain('secretTail')
+        ->assertFailed();
+});
+
+it('masks the public key too', function (): void {
+    $this->transport->answerNext(answer(200, ['ok' => true, 'key' => 'secret']));
+
+    $this->artisan('mirafive:check')
+        ->expectsOutputToContain('mira_pk_live…')
+        ->doesntExpectOutputToContain('mira_pk_live_123')
+        ->assertSuccessful();
+});
