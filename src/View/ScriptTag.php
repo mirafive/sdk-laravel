@@ -6,16 +6,16 @@ namespace MiraFive\Laravel\View;
 
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Foundation\Vite;
-use InvalidArgumentException;
 use MiraFive\Laravel\Settings;
 use MiraFive\MiraError;
 use MiraFive\ScriptTag as Tag;
 use Psr\Log\LoggerInterface;
+use Throwable;
 
 /** What `@mirafiveScript` prints: the browser SDK with the public key. */
 final readonly class ScriptTag
 {
-    private const array OPTIONS = ['consent', 'autocapture', 'src', 'host', 'debug', 'nonce'];
+    private const array OPTIONS = ['consent', 'autocapture', 'src', 'integrity', 'host', 'debug', 'nonce'];
 
     public function __construct(
         private Settings $settings,
@@ -24,24 +24,24 @@ final readonly class ScriptTag
     ) {}
 
     /**
-     * Nothing when disabled or without a public key. A secret key is never printed: the tag is
-     * replaced by an HTML comment and the problem is logged.
+     * Nothing when disabled or without a public key. It never throws into the page: a secret key,
+     * an unknown option or anything else that goes wrong prints nothing and is logged.
      *
-     * @param  array<string, mixed>  $options  consent ('auto', 'granted', 'denied', 'analytics'), autocapture (bool or ['forms' => false, …]), src, host, debug, nonce
+     * @param  array<array-key, mixed>  $options  consent ('auto', 'granted', 'denied', 'analytics', 'shopify'), autocapture (bool or ['forms' => false, …]), src, integrity, host, debug, nonce
      */
     public function render(array $options = []): string
     {
-        $unknown = array_diff(array_keys($options), self::OPTIONS);
-
-        if ($unknown !== []) {
-            throw new InvalidArgumentException('@mirafiveScript does not know '.implode(', ', $unknown).'; it takes '.implode(', ', self::OPTIONS).'.');
-        }
-
-        if (! $this->settings->enabled) {
-            return '';
-        }
-
         try {
+            if (! $this->settings->enabled) {
+                return '';
+            }
+
+            $unknown = array_diff(array_keys($options), self::OPTIONS);
+
+            if ($unknown !== []) {
+                throw new MiraError('@mirafiveScript does not know '.implode(', ', $unknown).'; it takes '.implode(', ', self::OPTIONS).'.', reason: 'config');
+            }
+
             return Tag::render(
                 publicKey: $this->settings->publicKey,
                 host: self::string($options, 'host') ?? $this->settings->host,
@@ -50,11 +50,23 @@ final readonly class ScriptTag
                 autocapture: self::autocapture($options['autocapture'] ?? $this->settings->autocapture),
                 debug: ($options['debug'] ?? false) === true,
                 nonce: self::string($options, 'nonce') ?? $this->viteNonce(),
+                integrity: self::string($options, 'integrity') ?? $this->settings->scriptIntegrity,
+                onError: $this->log(...),
             );
-        } catch (MiraError $error) {
-            $this->logger->error('[mirafive] '.$error->getMessage());
+        } catch (Throwable $exception) {
+            $this->log($exception);
 
-            return '<!-- MIRA FIVE: the script tag was not printed, see the log -->';
+            return '';
+        }
+    }
+
+    /** The message only: a trace would carry the arguments, the key among them. */
+    private function log(Throwable $problem): void
+    {
+        try {
+            $this->logger->error('[mirafive] the script tag was not printed: '.$problem->getMessage());
+        } catch (Throwable) {
+            // A broken logger must not break the page either.
         }
     }
 
@@ -82,7 +94,7 @@ final readonly class ScriptTag
     }
 
     /**
-     * @param  array<string, mixed>  $options
+     * @param  array<array-key, mixed>  $options
      */
     private static function string(array $options, string $name): ?string
     {

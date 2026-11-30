@@ -23,9 +23,11 @@ return [
 
     // What @mirafiveScript prints. Options passed to the directive win.
     'script' => [
-        // Where the browser SDK loads from. Default: the MIRA FIVE CDN, or {host}/sdk/mira.js for another host.
+        // Where the browser SDK loads from. Default: the MIRA FIVE CDN, or {host}/sdk/v2/mira.js for another host.
         'src' => env('MIRAFIVE_SCRIPT_URL'),
-        // auto (follow the consent banner), granted, denied, or analytics (analytics yes, marketing no).
+        // A pinned release's integrity hash (sha384-…), with src set to that release's own URL; both from the dashboard.
+        'integrity' => env('MIRAFIVE_SCRIPT_INTEGRITY'),
+        // auto (follow the consent banner), granted, denied, analytics (analytics yes, marketing no), or shopify.
         'consent' => env('MIRAFIVE_CONSENT', 'auto'),
         // false turns off all automatic events; or turn off parts: ['forms' => false, 'outbound' => false].
         'autocapture' => true,

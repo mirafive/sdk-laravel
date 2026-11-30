@@ -122,3 +122,15 @@ it('reads MIRAFIVE_QUEUE switches as switches, not as queue names', function (mi
     'yes' => ['yes', 'default'],
     'a name' => ['analytics', 'analytics'],
 ]);
+
+it('hands nothing to the queue with a public key in place of the secret key', function (): void {
+    config()->set('mirafive.secret_key', 'mira_pk_live_1');
+    Bus::fake();
+    Log::spy();
+
+    Mira::track('signup', userId: 'u_42');
+    app()->terminate();
+
+    Bus::assertNotDispatched(SendBatch::class);
+    expect($this->transport->requests())->toBeEmpty();
+});

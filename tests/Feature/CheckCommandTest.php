@@ -32,6 +32,8 @@ it('fails without a secret key, with a public key in its place, or a secret key 
     'no key' => [['mirafive.secret_key' => null], 'No secret key'],
     'public key' => [['mirafive.secret_key' => 'mira_pk_live_1'], 'holds a public key'],
     'secret as public' => [['mirafive.public_key' => 'mira_sk_live_1'], 'MIRAFIVE_PUBLIC_KEY holds a secret key'],
+    'script consent' => [['mirafive.script.consent' => 'always'], '@mirafiveScript prints nothing: script consent must be one of'],
+    'host' => [['mirafive.host' => 'https://events.mirafive.io/v1'], 'must be an origin'],
     'switched off' => [['mirafive.enabled' => false], 'switched off'],
 ]);
 

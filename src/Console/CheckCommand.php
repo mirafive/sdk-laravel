@@ -37,6 +37,25 @@ final class CheckCommand extends Command
             return self::FAILURE;
         }
 
+        $problem = null;
+        ScriptTag::render(
+            publicKey: $settings->publicKey,
+            host: $settings->host,
+            src: $settings->scriptSrc,
+            consent: $settings->consent,
+            autocapture: $settings->autocapture,
+            integrity: $settings->scriptIntegrity,
+            onError: static function (MiraError $error) use (&$problem): void {
+                $problem = $error->getMessage();
+            },
+        );
+
+        if ($problem !== null) {
+            $this->components->error("@mirafiveScript prints nothing: {$problem}.");
+
+            return self::FAILURE;
+        }
+
         if ($settings->secretKey === '') {
             $this->components->error('No secret key: set MIRAFIVE_SECRET_KEY to the project\'s secret key (mira_sk_…).');
 
